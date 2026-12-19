@@ -2,11 +2,9 @@
 
 import { useMemo, useState } from "react";
 import {
-  Activity, ArrowDownLeft, ArrowUpRight, ArrowUpRightFromSquare, Bell, BriefcaseBusiness,
-  CalendarDays, ChevronDown, ChevronRight, CircleHelp, CreditCard, Download, Ellipsis,
-  Eye, EyeOff, FileUp, Filter, Home, Landmark, LayoutDashboard, LineChart, LogOut,
-  Menu, Plus, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Target,
-  TrendingUp, Wallet, X
+  Activity, ArrowDownLeft, ArrowUpRight, Bell, BriefcaseBusiness, ChevronDown, ChevronRight,
+  CreditCard, Download, Ellipsis, Eye, EyeOff, FileUp, Filter, Landmark, LayoutDashboard,
+  LineChart, Menu, Plus, Search, Settings2, ShieldCheck, SlidersHorizontal, TrendingUp, Wallet, X
 } from "lucide-react";
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
