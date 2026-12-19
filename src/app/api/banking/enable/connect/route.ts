@@ -1,6 +1,7 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { enableBanking, type Aspsp } from "@/lib/banking/enable-banking";
+import { prisma } from "@/lib/prisma";
 import { assertLocalSingleUserMode } from "@/lib/single-user";
 
 export const runtime = "nodejs";
@@ -22,22 +23,34 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "ENABLE_BANKING_REDIRECT_URL is not configured." }, { status: 503 });
     }
 
-    // Temporary bootstrap: durable one-time state validation and callback persistence
-    // are intentionally the next step; do not use this endpoint with real accounts yet.
     const state = randomBytes(32).toString("base64url");
-    const validUntil = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
-    const authorization = await enableBanking.startAuthorization({
-      institution,
-      redirectUrl,
-      state,
-      validUntil,
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    await prisma.pendingBankAuthorization.create({
+      data: {
+        stateHash: createHash("sha256").update(state).digest("hex"),
+        institutionName: institution.name,
+        country: institution.country,
+        expiresAt,
+      },
     });
 
-    return NextResponse.json({
-      authorizationUrl: authorization.url,
-      authorizationId: authorization.authorization_id,
-      state,
-    }, { headers: { "Cache-Control": "no-store" } });
+    try {
+      const authorization = await enableBanking.startAuthorization({
+        institution,
+        redirectUrl,
+        state,
+        validUntil: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString(),
+      });
+
+      return NextResponse.json({
+        authorizationUrl: authorization.url,
+      }, { headers: { "Cache-Control": "no-store" } });
+    } catch (error) {
+      await prisma.pendingBankAuthorization.deleteMany({
+        where: { stateHash: createHash("sha256").update(state).digest("hex") },
+      });
+      throw error;
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to start bank authorization.";
     const status = message.includes("local development server") ? 403 : 502;
