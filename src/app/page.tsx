@@ -1,16 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Activity, ArrowDownLeft, ArrowUpRight, Bell, BriefcaseBusiness, ChevronDown, ChevronRight,
   CreditCard, Download, Ellipsis, Eye, EyeOff, FileUp, Filter, Landmark, LayoutDashboard,
-  LineChart, Menu, Plus, Search, Settings2, ShieldCheck, SlidersHorizontal, TrendingUp, Wallet, X
+  LineChart, Menu, Plus, RefreshCw, Search, Settings2, ShieldCheck, SlidersHorizontal, TrendingUp, Wallet, X
 } from "lucide-react";
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
 } from "recharts";
 
 type Tab = "overview" | "investments" | "budget";
+type Institution = { name: string; country: string; bic?: string; logo?: string };
 
 const accountTint: Record<string, string> = {
   "bg-red-500": "bg-red-500/10",
@@ -69,11 +70,59 @@ export default function HomePage() {
   const [period, setPeriod] = useState("6 mois");
   const [categoryFilter, setCategoryFilter] = useState("Toutes");
   const [toast, setToast] = useState("");
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [institutions, setInstitutions] = useState<Institution[]>([]);
+  const [institutionsLoading, setInstitutionsLoading] = useState(false);
+  const [connectingInstitution, setConnectingInstitution] = useState("");
+  const [syncing, setSyncing] = useState(false);
   const total = accounts.reduce((sum, account) => sum + account.amount, 0);
   const filteredTransactions = useMemo(
     () => transactions.filter((transaction) => categoryFilter === "Toutes" || transaction.category === categoryFilter),
     [categoryFilter]
   );
+  useEffect(() => {
+    if (!connectOpen) return;
+    setInstitutionsLoading(true);
+    fetch("/api/banking/enable/institutions?country=FR")
+      .then(async (response) => {
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Impossible de charger les banques.");
+        setInstitutions(payload.institutions ?? []);
+      })
+      .catch((error: unknown) => setToast(error instanceof Error ? error.message : "Erreur de connexion."))
+      .finally(() => setInstitutionsLoading(false));
+  }, [connectOpen]);
+
+  const startBankConnection = async (institution: Institution) => {
+    setConnectingInstitution(institution.name);
+    try {
+      const response = await fetch("/api/banking/enable/connect", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ institution }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Impossible de démarrer la connexion.");
+      window.location.assign(payload.authorizationUrl);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Erreur de connexion.");
+      setConnectingInstitution("");
+    }
+  };
+
+  const syncBankAccounts = async () => {
+    setSyncing(true);
+    try {
+      const response = await fetch("/api/banking/enable/sync", { method: "POST" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "La synchronisation a échoué.");
+      showToast(`Synchronisation terminée : ${payload.importedTransactions} opérations traitées.`);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Erreur de synchronisation.");
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   const showToast = (message: string) => {
     setToast(message);
     window.setTimeout(() => setToast(""), 2600);
@@ -113,7 +162,7 @@ export default function HomePage() {
           </header>
 
           <div className="mx-auto max-w-[1320px] px-4 py-7 sm:px-7 sm:py-9 lg:px-9">
-            <div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 text-xs font-medium text-emerald-400">SAMEDI 19 DÉCEMBRE 2026</p><h1 className="text-2xl font-semibold tracking-tight text-white sm:text-[30px]">{tab === "overview" ? "Bonjour Nicolas" : tab === "investments" ? "Ton patrimoine" : "Ton budget"}</h1><p className="mt-1.5 text-sm text-slate-500">{tab === "overview" ? "Voici où tu en es financièrement." : tab === "investments" ? "Tous tes comptes et placements au même endroit." : "Garde le contrôle sur tes dépenses et tes objectifs."}</p></div><div className="flex flex-wrap gap-2"><button onClick={() => showToast("L'export sera disponible avec les données connectées.")} className="inline-flex items-center gap-2 rounded-xl border border-white/[0.09] px-3 py-2.5 text-xs font-medium text-slate-300 hover:bg-white/[0.04]"><Download size={15} /> <span className="hidden sm:inline">Exporter</span></button><button onClick={() => showToast("Le parcours de connexion bancaire sera activé dans une prochaine étape.")} className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-3.5 py-2.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-300"><Plus size={16} />Connecter un compte</button></div></div>
+            <div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 text-xs font-medium text-emerald-400">SAMEDI 19 DÉCEMBRE 2026</p><h1 className="text-2xl font-semibold tracking-tight text-white sm:text-[30px]">{tab === "overview" ? "Bonjour Nicolas" : tab === "investments" ? "Ton patrimoine" : "Ton budget"}</h1><p className="mt-1.5 text-sm text-slate-500">{tab === "overview" ? "Voici où tu en es financièrement." : tab === "investments" ? "Tous tes comptes et placements au même endroit." : "Garde le contrôle sur tes dépenses et tes objectifs."}</p></div><div className="flex flex-wrap gap-2"><button onClick={() => showToast("L'export sera disponible avec les données connectées.")} className="inline-flex items-center gap-2 rounded-xl border border-white/[0.09] px-3 py-2.5 text-xs font-medium text-slate-300 hover:bg-white/[0.04]"><Download size={15} /> <span className="hidden sm:inline">Exporter</span></button><button onClick={syncBankAccounts} disabled={syncing} className="inline-flex items-center gap-2 rounded-xl border border-white/[0.09] px-3 py-2.5 text-xs font-medium text-slate-300 hover:bg-white/[0.04] disabled:opacity-50"><RefreshCw size={14} className={syncing ? "animate-spin" : ""} />{syncing ? "Synchronisation…" : "Synchroniser"}</button><button onClick={() => setConnectOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-3.5 py-2.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-300"><Plus size={16} />Connecter un compte</button></div></div>
 
             {tab === "overview" && <>
               <div className="grid gap-4 xl:grid-cols-[1.65fr_1fr]">
@@ -137,7 +186,7 @@ export default function HomePage() {
 
             {tab === "investments" && <>
               <div className="mb-5 grid gap-3 sm:grid-cols-3"><Card className="p-5"><p className="text-xs text-slate-500">Patrimoine global</p><p className="mt-2 text-2xl font-semibold text-white">{hidden ? "••••••" : formatMoney(total)}</p><p className="mt-1 text-xs text-emerald-300">+6,4 % sur 6 mois</p></Card><Card className="p-5"><p className="text-xs text-slate-500">Total des versements CTO</p><p className="mt-2 text-2xl font-semibold text-white">{hidden ? "••••••" : "2 500 €"}</p><p className="mt-1 text-xs text-slate-500">Historique à synchroniser</p></Card><Card className="p-5"><p className="text-xs text-slate-500">Comptes à connecter</p><p className="mt-2 text-2xl font-semibold text-white">4 / 6</p><p className="mt-1 text-xs text-amber-300">Données de démonstration</p></Card></div>
-              <Card className="p-5"><SectionTitle title="Tous mes comptes" subtitle="Soldes indicatifs — ne correspondent pas à des données bancaires réelles" action={<button onClick={() => showToast("Le parcours de connexion sera ajouté avec l'intégration bancaire.")} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-400 px-3 py-2 text-xs font-semibold text-slate-950"><Plus size={14} />Ajouter</button>} /><div className="grid gap-3 md:grid-cols-2">{accounts.map(({ bank, name, kind, amount, color, icon: Icon, change }) => <div key={name} className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.015] p-4"><div className={`flex h-10 w-10 items-center justify-center rounded-xl ${accountTint[color]} text-white`}><Icon size={18} /></div><div className="min-w-0 flex-1"><p className="text-sm font-semibold text-white">{name}</p><p className="mt-0.5 text-xs text-slate-500">{bank} · {kind}</p><p className="mt-2 text-[10px] text-slate-600">{change}</p></div><p className="text-base font-semibold text-white">{hidden ? "••••" : formatMoney(amount)}</p></div>)}</div></Card>
+              <Card className="p-5"><SectionTitle title="Tous mes comptes" subtitle="Soldes indicatifs — ne correspondent pas à des données bancaires réelles" action={<button onClick={() => setConnectOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-400 px-3 py-2 text-xs font-semibold text-slate-950"><Plus size={14} />Ajouter</button>} /><div className="grid gap-3 md:grid-cols-2">{accounts.map(({ bank, name, kind, amount, color, icon: Icon, change }) => <div key={name} className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.015] p-4"><div className={`flex h-10 w-10 items-center justify-center rounded-xl ${accountTint[color]} text-white`}><Icon size={18} /></div><div className="min-w-0 flex-1"><p className="text-sm font-semibold text-white">{name}</p><p className="mt-0.5 text-xs text-slate-500">{bank} · {kind}</p><p className="mt-2 text-[10px] text-slate-600">{change}</p></div><p className="text-base font-semibold text-white">{hidden ? "••••" : formatMoney(amount)}</p></div>)}</div></Card>
               <div className="mt-5 grid gap-5 lg:grid-cols-2"><Card className="p-5"><SectionTitle title="Historique des versements" subtitle="Exemple de suivi des dépôts sur CTO" /><div className="space-y-4">{[{ date: "05 déc. 2026", title: "Versement mensuel", amount: 250 }, { date: "05 nov. 2026", title: "Versement mensuel", amount: 250 }, { date: "05 oct. 2026", title: "Versement initial", amount: 1000 }, { date: "05 sept. 2026", title: "Ouverture du compte", amount: 1000 }].map((row) => <div key={row.date} className="flex items-center justify-between border-b border-white/[0.05] pb-3 last:border-0"><div><p className="text-sm text-slate-200">{row.title}</p><p className="mt-1 text-[11px] text-slate-500">{row.date}</p></div><p className="text-sm font-semibold text-emerald-300">+{formatMoney(row.amount)}</p></div>)}</div></Card><Card className="p-5"><SectionTitle title="Connexions à configurer" subtitle="État cible des intégrations" />{[{ bank: "Société Générale", products: "Livret A · LDDS", status: "À connecter", color: "text-amber-300" }, { bank: "BoursoBank", products: "Compte courant · PEA · CTO", status: "À connecter", color: "text-amber-300" }, { bank: "Macif Vie", products: "Assurance-vie", status: "Connecteur à étudier", color: "text-slate-400" }].map((item) => <div key={item.bank} className="flex items-center justify-between gap-3 border-b border-white/[0.05] py-3 last:border-0"><div><p className="text-sm font-medium text-slate-200">{item.bank}</p><p className="mt-1 text-[11px] text-slate-500">{item.products}</p></div><span className={`text-right text-[10px] ${item.color}`}>{item.status}</span></div>)}</Card></div>
             </>}
 
@@ -150,6 +199,23 @@ export default function HomePage() {
           </div>
         </div>
       </div>
+      {connectOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setConnectOpen(false)}>
+        <section role="dialog" aria-modal="true" aria-labelledby="connect-title" onClick={(event) => event.stopPropagation()} className="max-h-[80vh] w-full max-w-lg overflow-hidden rounded-2xl border border-white/10 bg-[#10151d] shadow-2xl">
+          <div className="flex items-center justify-between border-b border-white/[0.07] p-5">
+            <div><h2 id="connect-title" className="font-semibold text-white">Connecter une banque</h2><p className="mt-1 text-xs text-slate-500">Sélectionne ton établissement pour autoriser l'accès sécurisé.</p></div>
+            <button onClick={() => setConnectOpen(false)} aria-label="Fermer" className="rounded-lg p-2 text-slate-400 hover:bg-white/5"><X size={18} /></button>
+          </div>
+          <div className="max-h-[60vh] space-y-2 overflow-y-auto p-4">
+            {institutionsLoading && <p className="p-5 text-center text-sm text-slate-400">Chargement des établissements français…</p>}
+            {!institutionsLoading && institutions.length === 0 && <p className="p-5 text-center text-sm text-slate-400">Aucun établissement disponible. Vérifie la configuration Enable Banking.</p>}
+            {institutions.map((institution) => <button key={institution.country + institution.name} disabled={Boolean(connectingInstitution)} onClick={() => startBankConnection(institution)} className="flex w-full items-center justify-between rounded-xl border border-white/[0.07] p-3 text-left transition hover:border-emerald-400/40 hover:bg-emerald-400/[0.04] disabled:opacity-50">
+              <span><span className="block text-sm font-medium text-slate-200">{institution.name}</span><span className="mt-1 block text-[11px] text-slate-500">{institution.country}{institution.bic ? " · " + institution.bic : ""}</span></span>
+              <span className="text-xs text-emerald-300">{connectingInstitution === institution.name ? "Redirection…" : "Connecter"}</span>
+            </button>)}
+          </div>
+          <p className="border-t border-white/[0.07] p-4 text-[11px] leading-relaxed text-slate-500">La connexion passe par la page sécurisée de ta banque. Northstar ne te demande jamais tes identifiants bancaires.</p>
+        </section>
+      </div>}
       {toast && <div role="status" className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-white/10 bg-[#18212b] px-4 py-3 text-xs text-white shadow-2xl">{toast}</div>}
     </main>
   );

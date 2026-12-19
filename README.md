@@ -1,6 +1,6 @@
 # Northstar — personal finance dashboard
 
-Private, multi-user wealth and budget dashboard built with Next.js, React and Tailwind CSS.
+Private, local single-user wealth and budget dashboard built with Next.js, React and Tailwind CSS.
 
 ## Current status
 
@@ -11,7 +11,7 @@ The first commit contains a responsive front-end prototype with clearly labelled
 - Monthly category budget and forward projection
 - Bank connection entry points
 
-No live bank connection is active yet. Never treat demo balances as real account data.
+The Enable Banking local consent flow, account discovery, balance import and 90-day transaction synchronization are implemented in a local-only first pass. The dashboard still contains demo fixtures; do not treat displayed balances or transactions as real account data yet.
 
 ## Stack
 
@@ -33,6 +33,8 @@ npm run dev
 \`\`\`
 
 Open http://localhost:3000.
+
+For the local single-user banking flow, configure the Enable Banking app ID, private key, registered callback URL and APP_ENCRYPTION_KEY in .env.local. Then run `npm run db:migrate -- --name add_pending_bank_authorization` and `npm run db:generate`. Keep the app on localhost; this unauthenticated mode intentionally rejects production and non-loopback hosts. See docs/single-user-mode.md.
 
 ## Security requirements before connecting real accounts
 
@@ -69,7 +71,9 @@ PSD2 AIS is primarily for payment accounts. Do not assume it exposes savings, se
 
 - [ ] Authentication and multi-user isolation
 - [ ] PostgreSQL schema and migrations
-- [ ] Enable Banking consent, account discovery and transaction sync
+- [x] Enable Banking consent, account discovery and initial balance import (local single-user flow)
+- [x] Enable Banking 90-day transaction synchronization endpoint (local single-user flow)
+- [ ] Replace dashboard demo fixtures with persisted live data
 - [ ] BoursoBank brokerage positions and contribution history (provider capability to verify)
 - [ ] Macif Vie contract valuation/import
 - [ ] Budget categories, editable rules and forecasts
