@@ -73,21 +73,20 @@ async function createApplicationJwt(): Promise<string> {
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const jwt = await createApplicationJwt();
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+  headers.set("Authorization", `Bearer ${jwt}`);
+  if (init.body) headers.set("Content-Type", "application/json");
+
   const response = await fetch(new URL(path, API_BASE_URL), {
     ...init,
     cache: "no-store",
-    headers: {
-      Accept: "application/json",
-      Authorization: `Bearer ${jwt}`,
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
-      ...init.headers,
-    },
+    headers,
   });
 
   if (!response.ok) {
-    const body = await response.text();
-    // Never log provider responses: they may contain personal financial data.
-    throw new Error(`Enable Banking request failed with status ${response.status}: ${body.slice(0, 300)}`);
+    // Do not include provider response bodies: they may contain personal financial data.
+    throw new Error(`Enable Banking request failed with status ${response.status}.`);
   }
 
   return response.json() as Promise<T>;
