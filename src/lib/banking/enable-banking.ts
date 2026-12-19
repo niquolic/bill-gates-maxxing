@@ -38,6 +38,13 @@ export type Aspsp = {
   };
 };
 
+export type EnableBankingApplication = {
+  environment: "SANDBOX" | "PRODUCTION";
+  active: boolean;
+  countries: string[];
+  services: string[];
+};
+
 export type EnableBankingAccount = {
   uid: string;
   name?: string;
@@ -120,6 +127,10 @@ export const enableBanking = {
       service: "AIS",
     });
     return request<{ aspsps: Aspsp[] }>(`/aspsps?${params.toString()}`);
+  },
+
+  getApplication() {
+    return request<EnableBankingApplication>("/application");
   },
 
   startAuthorization(input: {
