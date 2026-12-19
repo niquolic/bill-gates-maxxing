@@ -14,8 +14,13 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Invalid country code." }, { status: 400 });
     }
 
-    const result = await enableBanking.listAspsps(country);
-    return NextResponse.json({ institutions: result.aspsps ?? [] }, {
+    // This application currently connects personal payment accounts (AIS), not business accounts or PIS.
+    const result = await enableBanking.listAspsps(country, "personal");
+    return NextResponse.json({
+      institutions: (result.aspsps ?? []).filter((institution) =>
+        institution.psu_types?.includes("personal"),
+      ),
+    }, {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
