@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Activity, ArrowDownLeft, ArrowUpRight, Bell, BriefcaseBusiness, ChevronDown, ChevronRight,
   CreditCard, Download, Ellipsis, Eye, EyeOff, FileUp, Filter, Landmark, LayoutDashboard,
-  LineChart, Menu, Plus, Search, Settings2, ShieldCheck, SlidersHorizontal, TrendingUp, Wallet, X
+  LineChart, Menu, Plus, RefreshCw, Search, Settings2, ShieldCheck, SlidersHorizontal, TrendingUp, Wallet, X
 } from "lucide-react";
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
@@ -74,6 +74,7 @@ export default function HomePage() {
   const [institutions, setInstitutions] = useState<Institution[]>([]);
   const [institutionsLoading, setInstitutionsLoading] = useState(false);
   const [connectingInstitution, setConnectingInstitution] = useState("");
+  const [syncing, setSyncing] = useState(false);
   const total = accounts.reduce((sum, account) => sum + account.amount, 0);
   const filteredTransactions = useMemo(
     () => transactions.filter((transaction) => categoryFilter === "Toutes" || transaction.category === categoryFilter),
@@ -105,6 +106,20 @@ export default function HomePage() {
     } catch (error) {
       showToast(error instanceof Error ? error.message : "Erreur de connexion.");
       setConnectingInstitution("");
+    }
+  };
+
+  const syncBankAccounts = async () => {
+    setSyncing(true);
+    try {
+      const response = await fetch("/api/banking/enable/sync", { method: "POST" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "La synchronisation a échoué.");
+      showToast(`Synchronisation terminée : ${payload.importedTransactions} opérations traitées.`);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Erreur de synchronisation.");
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -147,7 +162,7 @@ export default function HomePage() {
           </header>
 
           <div className="mx-auto max-w-[1320px] px-4 py-7 sm:px-7 sm:py-9 lg:px-9">
-            <div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 text-xs font-medium text-emerald-400">SAMEDI 19 DÉCEMBRE 2026</p><h1 className="text-2xl font-semibold tracking-tight text-white sm:text-[30px]">{tab === "overview" ? "Bonjour Nicolas" : tab === "investments" ? "Ton patrimoine" : "Ton budget"}</h1><p className="mt-1.5 text-sm text-slate-500">{tab === "overview" ? "Voici où tu en es financièrement." : tab === "investments" ? "Tous tes comptes et placements au même endroit." : "Garde le contrôle sur tes dépenses et tes objectifs."}</p></div><div className="flex flex-wrap gap-2"><button onClick={() => showToast("L'export sera disponible avec les données connectées.")} className="inline-flex items-center gap-2 rounded-xl border border-white/[0.09] px-3 py-2.5 text-xs font-medium text-slate-300 hover:bg-white/[0.04]"><Download size={15} /> <span className="hidden sm:inline">Exporter</span></button><button onClick={() => setConnectOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-3.5 py-2.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-300"><Plus size={16} />Connecter un compte</button></div></div>
+            <div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 text-xs font-medium text-emerald-400">SAMEDI 19 DÉCEMBRE 2026</p><h1 className="text-2xl font-semibold tracking-tight text-white sm:text-[30px]">{tab === "overview" ? "Bonjour Nicolas" : tab === "investments" ? "Ton patrimoine" : "Ton budget"}</h1><p className="mt-1.5 text-sm text-slate-500">{tab === "overview" ? "Voici où tu en es financièrement." : tab === "investments" ? "Tous tes comptes et placements au même endroit." : "Garde le contrôle sur tes dépenses et tes objectifs."}</p></div><div className="flex flex-wrap gap-2"><button onClick={() => showToast("L'export sera disponible avec les données connectées.")} className="inline-flex items-center gap-2 rounded-xl border border-white/[0.09] px-3 py-2.5 text-xs font-medium text-slate-300 hover:bg-white/[0.04]"><Download size={15} /> <span className="hidden sm:inline">Exporter</span></button><button onClick={syncBankAccounts} disabled={syncing} className="inline-flex items-center gap-2 rounded-xl border border-white/[0.09] px-3 py-2.5 text-xs font-medium text-slate-300 hover:bg-white/[0.04] disabled:opacity-50"><RefreshCw size={14} className={syncing ? "animate-spin" : ""} />{syncing ? "Synchronisation…" : "Synchroniser"}</button><button onClick={() => setConnectOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-3.5 py-2.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-300"><Plus size={16} />Connecter un compte</button></div></div>
 
             {tab === "overview" && <>
               <div className="grid gap-4 xl:grid-cols-[1.65fr_1fr]">
