@@ -108,7 +108,7 @@ model AssetPosition {
   valuation  Decimal  @db.Decimal(20, 4)
   currency   String   @default("EUR")
   observedAt DateTime
-  account    FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  account    FinancialAccount @relation(fields: [accountId, userId], references: [id, userId], onDelete: Cascade)
 
   @@index([userId, accountId, observedAt])
 }
