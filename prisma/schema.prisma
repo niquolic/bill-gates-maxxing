@@ -38,6 +38,7 @@ model BankConnection {
 
   @@index([userId, provider])
   @@index([userId, status])
+  @@unique([id, userId])
 }
 
 model FinancialAccount {
@@ -53,7 +54,7 @@ model FinancialAccount {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  connection        BankConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+  connection        BankConnection? @relation(fields: [connectionId, userId], references: [id, userId], onDelete: Cascade)
   balances          BalanceSnapshot[]
   transactions      Transaction[]
   positions         AssetPosition[]
@@ -61,6 +62,7 @@ model FinancialAccount {
 
   @@index([userId, type])
   @@index([connectionId])
+  @@unique([id, userId])
 }
 
 model BalanceSnapshot {
@@ -70,7 +72,7 @@ model BalanceSnapshot {
   amount     Decimal  @db.Decimal(20, 4)
   currency   String   @default("EUR")
   observedAt DateTime
-  account    FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  account    FinancialAccount @relation(fields: [accountId, userId], references: [id, userId], onDelete: Cascade)
 
   @@index([userId, accountId, observedAt])
 }
@@ -87,7 +89,7 @@ model Transaction {
   currency              String   @default("EUR")
   category              String   @default("À catégoriser")
   isManualCategory      Boolean  @default(false)
-  account               FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  account               FinancialAccount @relation(fields: [accountId, userId], references: [id, userId], onDelete: Cascade)
   createdAt             DateTime @default(now())
 
   @@unique([accountId, providerTransactionId])
@@ -119,7 +121,7 @@ model Contribution {
   amount    Decimal  @db.Decimal(20, 4)
   currency  String   @default("EUR")
   label     String?
-  account   FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  account   FinancialAccount @relation(fields: [accountId, userId], references: [id, userId], onDelete: Cascade)
 
   @@index([userId, accountId, date])
 }
