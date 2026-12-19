@@ -10,12 +10,32 @@ type EnableBankingConfig = {
   privateKey: string;
 };
 
+export type AspspAuthMethod = {
+  name: string;
+  psu_type: "personal" | "business";
+  approach?: string;
+  hidden_method?: boolean;
+  credentials?: Array<{
+    name: string;
+    title?: string;
+    description?: string;
+    required?: boolean;
+    template?: string;
+  }>;
+};
+
 export type Aspsp = {
   name: string;
   country: string;
   bic?: string;
   logo?: string;
-  auth_methods?: Array<{ name: string; approach?: string }>;
+  beta?: boolean;
+  psu_types: Array<"personal" | "business">;
+  auth_methods?: AspspAuthMethod[];
+  maximum_consent_validity?: number;
+  sandbox?: {
+    users?: Array<Record<string, unknown>>;
+  };
 };
 
 export type EnableBankingAccount = {
@@ -93,8 +113,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const enableBanking = {
-  listAspsps(country: string) {
-    return request<{ aspsps: Aspsp[] }>(`/aspsps?country=${encodeURIComponent(country)}`);
+  listAspsps(country: string, psuType: "personal" | "business" = "personal") {
+    const params = new URLSearchParams({
+      country,
+      psu_type: psuType,
+      service: "AIS",
+    });
+    return request<{ aspsps: Aspsp[] }>(`/aspsps?${params.toString()}`);
   },
 
   startAuthorization(input: {
@@ -106,7 +131,11 @@ export const enableBanking = {
     return request<{ url: string; authorization_id: string }>("/auth", {
       method: "POST",
       body: JSON.stringify({
-        access: { valid_until: input.validUntil },
+        access: {
+          valid_until: input.validUntil,
+          balances: true,
+          transactions: true,
+        },
         aspsp: { name: input.institution.name, country: input.institution.country },
         state: input.state,
         redirect_url: input.redirectUrl,
