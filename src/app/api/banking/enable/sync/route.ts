@@ -24,6 +24,7 @@ export async function POST(request: NextRequest) {
     for (const connection of connections) {
       if (!connection.encryptedAccessToken) continue;
       const sessionId = decryptSecret(connection.encryptedAccessToken);
+      await enableBanking.getSession(sessionId);
 
       for (const account of connection.accounts) {
         const response = await enableBanking.getTransactions(account.providerAccountId!, dateFrom);
