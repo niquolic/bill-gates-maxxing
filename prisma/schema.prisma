@@ -150,3 +150,14 @@ model CategoryRule {
 
   @@index([userId, priority])
 }
+
+model PendingBankAuthorization {
+  id              String   @id @default(cuid())
+  stateHash       String   @unique
+  institutionName String
+  country         String
+  expiresAt       DateTime
+  createdAt       DateTime @default(now())
+
+  @@index([expiresAt])
+}
