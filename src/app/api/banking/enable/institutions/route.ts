@@ -15,11 +15,18 @@ export async function GET(request: NextRequest) {
     }
 
     // This application currently connects personal payment accounts (AIS), not business accounts or PIS.
-    const result = await enableBanking.listAspsps(country, "personal");
+    const [result, application] = await Promise.all([
+      enableBanking.listAspsps(country, "personal"),
+      enableBanking.getApplication(),
+    ]);
     return NextResponse.json({
       institutions: (result.aspsps ?? []).filter((institution) =>
         institution.psu_types?.includes("personal"),
       ),
+      environment: application.environment,
+      applicationActive: application.active,
+      enabledCountries: application.countries,
+      enabledServices: application.services,
     }, {
       headers: { "Cache-Control": "no-store" },
     });
