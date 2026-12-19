@@ -1,0 +1,150 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String          @id @default(cuid())
+  email         String          @unique
+  name          String?
+  passwordHash  String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  connections   BankConnection[]
+  accounts      FinancialAccount[]
+  budgets       Budget[]
+  categoryRules CategoryRule[]
+}
+
+model BankConnection {
+  id                    String   @id @default(cuid())
+  userId                String
+  provider              String
+  providerConnectionId  String?
+  institutionName       String
+  status                String   @default("PENDING")
+  encryptedAccessToken  String?
+  encryptedRefreshToken String?
+  consentExpiresAt      DateTime?
+  lastSyncedAt          DateTime?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accounts              FinancialAccount[]
+
+  @@index([userId, provider])
+  @@index([userId, status])
+}
+
+model FinancialAccount {
+  id                String   @id @default(cuid())
+  userId            String
+  connectionId      String?
+  providerAccountId String?
+  institutionName   String
+  name              String
+  type              String
+  currency          String   @default("EUR")
+  maskedIdentifier  String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connection        BankConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+  balances          BalanceSnapshot[]
+  transactions      Transaction[]
+  positions         AssetPosition[]
+  contributions     Contribution[]
+
+  @@index([userId, type])
+  @@index([connectionId])
+}
+
+model BalanceSnapshot {
+  id         String   @id @default(cuid())
+  userId     String
+  accountId  String
+  amount     Decimal  @db.Decimal(20, 4)
+  currency   String   @default("EUR")
+  observedAt DateTime
+  account    FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([userId, accountId, observedAt])
+}
+
+model Transaction {
+  id                    String   @id @default(cuid())
+  userId                String
+  accountId             String
+  providerTransactionId String?
+  bookingDate           DateTime
+  valueDate             DateTime?
+  label                 String
+  amount                Decimal  @db.Decimal(20, 4)
+  currency              String   @default("EUR")
+  category              String   @default("À catégoriser")
+  isManualCategory      Boolean  @default(false)
+  account               FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  createdAt             DateTime @default(now())
+
+  @@unique([accountId, providerTransactionId])
+  @@index([userId, bookingDate])
+  @@index([userId, category, bookingDate])
+}
+
+model AssetPosition {
+  id         String   @id @default(cuid())
+  userId     String
+  accountId  String
+  isin       String?
+  ticker     String?
+  label      String
+  quantity   Decimal? @db.Decimal(24, 10)
+  valuation  Decimal  @db.Decimal(20, 4)
+  currency   String   @default("EUR")
+  observedAt DateTime
+  account    FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([userId, accountId, observedAt])
+}
+
+model Contribution {
+  id        String   @id @default(cuid())
+  userId    String
+  accountId String
+  date      DateTime
+  amount    Decimal  @db.Decimal(20, 4)
+  currency  String   @default("EUR")
+  label     String?
+  account   FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([userId, accountId, date])
+}
+
+model Budget {
+  id          String   @id @default(cuid())
+  userId      String
+  month       DateTime
+  category    String
+  limitAmount Decimal  @db.Decimal(20, 4)
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, month, category])
+}
+
+model CategoryRule {
+  id        String   @id @default(cuid())
+  userId    String
+  pattern   String
+  matchType String   @default("CONTAINS")
+  category  String
+  priority  Int      @default(100)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, priority])
+}
