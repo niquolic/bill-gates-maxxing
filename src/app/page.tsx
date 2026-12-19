@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Activity, ArrowDownLeft, ArrowUpRight, Bell, BriefcaseBusiness, ChevronDown, ChevronRight,
   CreditCard, Download, Ellipsis, Eye, EyeOff, FileUp, Filter, Landmark, LayoutDashboard,
@@ -11,6 +11,7 @@ import {
 } from "recharts";
 
 type Tab = "overview" | "investments" | "budget";
+type Institution = { name: string; country: string; bic?: string; logo?: string };
 
 const accountTint: Record<string, string> = {
   "bg-red-500": "bg-red-500/10",
@@ -69,12 +70,16 @@ export default function HomePage() {
   const [period, setPeriod] = useState("6 mois");
   const [categoryFilter, setCategoryFilter] = useState("Toutes");
   const [toast, setToast] = useState("");
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [institutions, setInstitutions] = useState<Institution[]>([]);
+  const [institutionsLoading, setInstitutionsLoading] = useState(false);
+  const [connectingInstitution, setConnectingInstitution] = useState("");
   const total = accounts.reduce((sum, account) => sum + account.amount, 0);
   const filteredTransactions = useMemo(
     () => transactions.filter((transaction) => categoryFilter === "Toutes" || transaction.category === categoryFilter),
     [categoryFilter]
   );
-  const showToast = (message: string) => {
+  useEffect(() => {\n    if (!connectOpen) return;\n    setInstitutionsLoading(true);\n    fetch("/api/banking/enable/institutions?country=FR")\n      .then(async (response) => {\n        const payload = await response.json();\n        if (!response.ok) throw new Error(payload.error || "Impossible de charger les banques.");\n        setInstitutions(payload.institutions ?? []);\n      })\n      .catch((error: unknown) => showToast(error instanceof Error ? error.message : "Erreur de connexion."))\n      .finally(() => setInstitutionsLoading(false));\n  }, [connectOpen]);\n\n  const startBankConnection = async (institution: Institution) => {\n    setConnectingInstitution(institution.name);\n    try {\n      const response = await fetch("/api/banking/enable/connect", {\n        method: "POST", headers: { "Content-Type": "application/json" },\n        body: JSON.stringify({ institution }),\n      });\n      const payload = await response.json();\n      if (!response.ok) throw new Error(payload.error || "Impossible de démarrer la connexion.");\n      window.location.assign(payload.authorizationUrl);\n    } catch (error) {\n      showToast(error instanceof Error ? error.message : "Erreur de connexion.");\n      setConnectingInstitution("");\n    }\n  };\n\n  const showToast = (message: string) => {
     setToast(message);
     window.setTimeout(() => setToast(""), 2600);
   };
@@ -113,7 +118,7 @@ export default function HomePage() {
           </header>
 
           <div className="mx-auto max-w-[1320px] px-4 py-7 sm:px-7 sm:py-9 lg:px-9">
-            <div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 text-xs font-medium text-emerald-400">SAMEDI 19 DÉCEMBRE 2026</p><h1 className="text-2xl font-semibold tracking-tight text-white sm:text-[30px]">{tab === "overview" ? "Bonjour Nicolas" : tab === "investments" ? "Ton patrimoine" : "Ton budget"}</h1><p className="mt-1.5 text-sm text-slate-500">{tab === "overview" ? "Voici où tu en es financièrement." : tab === "investments" ? "Tous tes comptes et placements au même endroit." : "Garde le contrôle sur tes dépenses et tes objectifs."}</p></div><div className="flex flex-wrap gap-2"><button onClick={() => showToast("L'export sera disponible avec les données connectées.")} className="inline-flex items-center gap-2 rounded-xl border border-white/[0.09] px-3 py-2.5 text-xs font-medium text-slate-300 hover:bg-white/[0.04]"><Download size={15} /> <span className="hidden sm:inline">Exporter</span></button><button onClick={() => showToast("Le parcours de connexion bancaire sera activé dans une prochaine étape.")} className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-3.5 py-2.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-300"><Plus size={16} />Connecter un compte</button></div></div>
+            <div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 text-xs font-medium text-emerald-400">SAMEDI 19 DÉCEMBRE 2026</p><h1 className="text-2xl font-semibold tracking-tight text-white sm:text-[30px]">{tab === "overview" ? "Bonjour Nicolas" : tab === "investments" ? "Ton patrimoine" : "Ton budget"}</h1><p className="mt-1.5 text-sm text-slate-500">{tab === "overview" ? "Voici où tu en es financièrement." : tab === "investments" ? "Tous tes comptes et placements au même endroit." : "Garde le contrôle sur tes dépenses et tes objectifs."}</p></div><div className="flex flex-wrap gap-2"><button onClick={() => showToast("L'export sera disponible avec les données connectées.")} className="inline-flex items-center gap-2 rounded-xl border border-white/[0.09] px-3 py-2.5 text-xs font-medium text-slate-300 hover:bg-white/[0.04]"><Download size={15} /> <span className="hidden sm:inline">Exporter</span></button><button onClick={() => setConnectOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-3.5 py-2.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-300"><Plus size={16} />Connecter un compte</button></div></div>
 
             {tab === "overview" && <>
               <div className="grid gap-4 xl:grid-cols-[1.65fr_1fr]">
@@ -150,6 +155,23 @@ export default function HomePage() {
           </div>
         </div>
       </div>
+      {connectOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setConnectOpen(false)}>
+        <section role="dialog" aria-modal="true" aria-labelledby="connect-title" onClick={(event) => event.stopPropagation()} className="max-h-[80vh] w-full max-w-lg overflow-hidden rounded-2xl border border-white/10 bg-[#10151d] shadow-2xl">
+          <div className="flex items-center justify-between border-b border-white/[0.07] p-5">
+            <div><h2 id="connect-title" className="font-semibold text-white">Connecter une banque</h2><p className="mt-1 text-xs text-slate-500">Sélectionne ton établissement pour autoriser l'accès sécurisé.</p></div>
+            <button onClick={() => setConnectOpen(false)} aria-label="Fermer" className="rounded-lg p-2 text-slate-400 hover:bg-white/5"><X size={18} /></button>
+          </div>
+          <div className="max-h-[60vh] space-y-2 overflow-y-auto p-4">
+            {institutionsLoading && <p className="p-5 text-center text-sm text-slate-400">Chargement des établissements français…</p>}
+            {!institutionsLoading && institutions.length === 0 && <p className="p-5 text-center text-sm text-slate-400">Aucun établissement disponible. Vérifie la configuration Enable Banking.</p>}
+            {institutions.map((institution) => <button key={institution.country + institution.name} disabled={Boolean(connectingInstitution)} onClick={() => startBankConnection(institution)} className="flex w-full items-center justify-between rounded-xl border border-white/[0.07] p-3 text-left transition hover:border-emerald-400/40 hover:bg-emerald-400/[0.04] disabled:opacity-50">
+              <span><span className="block text-sm font-medium text-slate-200">{institution.name}</span><span className="mt-1 block text-[11px] text-slate-500">{institution.country}{institution.bic ? " · " + institution.bic : ""}</span></span>
+              <span className="text-xs text-emerald-300">{connectingInstitution === institution.name ? "Redirection…" : "Connecter"}</span>
+            </button>)}
+          </div>
+          <p className="border-t border-white/[0.07] p-4 text-[11px] leading-relaxed text-slate-500">La connexion passe par la page sécurisée de ta banque. Northstar ne te demande jamais tes identifiants bancaires.</p>
+        </section>
+      </div>}
       {toast && <div role="status" className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-white/10 bg-[#18212b] px-4 py-3 text-xs text-white shadow-2xl">{toast}</div>}
     </main>
   );
