@@ -15,12 +15,14 @@ No live bank connection is active yet. Never treat demo balances as real account
 
 ## Stack
 
-- Next.js App Router + React + TypeScript
+- Next.js 16.5.3 (Active LTS) + React 19.3.1 + TypeScript
+- Node.js 26 (Active LTS), pinned in `.nvmrc`
 - Tailwind CSS v4 (no component-specific CSS)
 - Recharts for data visualisation
 - Planned persistence: PostgreSQL + Prisma
 - Planned authentication: Auth.js or a server-side session solution
-- Planned banking: Enable Banking AIS for supported PSD2 accounts; separate provider/import path for investments and life insurance where available
+- Enable Banking AIS server client scaffold for personal restricted-mode testing; see `docs/banking-connectors.md`
+- Separate provider/import path still required for investments and life insurance where available
 
 ## Local development
 
