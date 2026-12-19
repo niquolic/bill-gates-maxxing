@@ -79,7 +79,36 @@ export default function HomePage() {
     () => transactions.filter((transaction) => categoryFilter === "Toutes" || transaction.category === categoryFilter),
     [categoryFilter]
   );
-  useEffect(() => {\n    if (!connectOpen) return;\n    setInstitutionsLoading(true);\n    fetch("/api/banking/enable/institutions?country=FR")\n      .then(async (response) => {\n        const payload = await response.json();\n        if (!response.ok) throw new Error(payload.error || "Impossible de charger les banques.");\n        setInstitutions(payload.institutions ?? []);\n      })\n      .catch((error: unknown) => showToast(error instanceof Error ? error.message : "Erreur de connexion."))\n      .finally(() => setInstitutionsLoading(false));\n  }, [connectOpen]);\n\n  const startBankConnection = async (institution: Institution) => {\n    setConnectingInstitution(institution.name);\n    try {\n      const response = await fetch("/api/banking/enable/connect", {\n        method: "POST", headers: { "Content-Type": "application/json" },\n        body: JSON.stringify({ institution }),\n      });\n      const payload = await response.json();\n      if (!response.ok) throw new Error(payload.error || "Impossible de démarrer la connexion.");\n      window.location.assign(payload.authorizationUrl);\n    } catch (error) {\n      showToast(error instanceof Error ? error.message : "Erreur de connexion.");\n      setConnectingInstitution("");\n    }\n  };\n\n  const showToast = (message: string) => {
+  useEffect(() => {
+    if (!connectOpen) return;
+    setInstitutionsLoading(true);
+    fetch("/api/banking/enable/institutions?country=FR")
+      .then(async (response) => {
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Impossible de charger les banques.");
+        setInstitutions(payload.institutions ?? []);
+      })
+      .catch((error: unknown) => setToast(error instanceof Error ? error.message : "Erreur de connexion."))
+      .finally(() => setInstitutionsLoading(false));
+  }, [connectOpen]);
+
+  const startBankConnection = async (institution: Institution) => {
+    setConnectingInstitution(institution.name);
+    try {
+      const response = await fetch("/api/banking/enable/connect", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ institution }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Impossible de démarrer la connexion.");
+      window.location.assign(payload.authorizationUrl);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Erreur de connexion.");
+      setConnectingInstitution("");
+    }
+  };
+
+  const showToast = (message: string) => {
     setToast(message);
     window.setTimeout(() => setToast(""), 2600);
   };
