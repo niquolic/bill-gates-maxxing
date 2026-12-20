@@ -72,6 +72,7 @@ export default function HomePage() {
   const [toast, setToast] = useState("");
   const [connectOpen, setConnectOpen] = useState(false);
   const [institutions, setInstitutions] = useState<Institution[]>([]);
+  const [bankingEnvironment, setBankingEnvironment] = useState<string | null>(null);
   const [institutionsLoading, setInstitutionsLoading] = useState(false);
   const [connectingInstitution, setConnectingInstitution] = useState("");
   const [syncing, setSyncing] = useState(false);
@@ -88,6 +89,7 @@ export default function HomePage() {
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || "Impossible de charger les banques.");
         setInstitutions(payload.institutions ?? []);
+        setBankingEnvironment(payload.environment ?? null);
       })
       .catch((error: unknown) => setToast(error instanceof Error ? error.message : "Erreur de connexion."))
       .finally(() => setInstitutionsLoading(false));
@@ -202,7 +204,7 @@ export default function HomePage() {
       {connectOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setConnectOpen(false)}>
         <section role="dialog" aria-modal="true" aria-labelledby="connect-title" onClick={(event) => event.stopPropagation()} className="max-h-[80vh] w-full max-w-lg overflow-hidden rounded-2xl border border-white/10 bg-[#10151d] shadow-2xl">
           <div className="flex items-center justify-between border-b border-white/[0.07] p-5">
-            <div><h2 id="connect-title" className="font-semibold text-white">Connecter une banque</h2><p className="mt-1 text-xs text-slate-500">Sélectionne ton établissement pour autoriser l'accès sécurisé.</p></div>
+            <div><h2 id="connect-title" className="font-semibold text-white">Connecter une banque</h2><p className="mt-1 text-xs text-slate-500">Sélectionne ton établissement pour autoriser l'accès sécurisé.</p>{bankingEnvironment === "SANDBOX" && <p className="mt-2 max-w-sm text-[11px] leading-relaxed text-amber-300">Mode Sandbox Enable Banking : la liste des banques est limitée. Pour connecter tes vrais comptes BoursoBank et SG, configure une application Production restricted.</p>}</div>
             <button onClick={() => setConnectOpen(false)} aria-label="Fermer" className="rounded-lg p-2 text-slate-400 hover:bg-white/5"><X size={18} /></button>
           </div>
           <div className="max-h-[60vh] space-y-2 overflow-y-auto p-4">
