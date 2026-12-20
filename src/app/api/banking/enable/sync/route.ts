@@ -1,18 +1,22 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { decryptSecret } from "@/lib/encryption";
 import { enableBanking } from "@/lib/banking/enable-banking";
 import { prisma } from "@/lib/prisma";
-import { assertLocalSingleUserMode } from "@/lib/single-user";
+import { getOwnerSession } from "@/lib/auth/owner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function POST(request: NextRequest) {
+export async function POST() {
   try {
-    assertLocalSingleUserMode(request);
+    const owner = await getOwnerSession();
+    if (!owner) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const localUser = await prisma.user.findUnique({ where: { email: owner.email } });
+    if (!localUser) return NextResponse.json({ error: "No linked bank accounts found." }, { status: 404 });
 
     const connections = await prisma.bankConnection.findMany({
-      where: { provider: "ENABLE_BANKING", status: "ACTIVE" },
+      where: { userId: localUser.id, provider: "ENABLE_BANKING", status: "ACTIVE" },
       include: { accounts: true },
     });
 
@@ -42,28 +46,17 @@ export async function POST(request: NextRequest) {
             transaction.creditor?.name || transaction.debtor?.name || "Opération bancaire";
 
           await prisma.transaction.upsert({
-            where: {
-              accountId_providerTransactionId: {
-                accountId: account.id,
-                providerTransactionId: providerId,
-              },
-            },
+            where: { accountId_providerTransactionId: { accountId: account.id, providerTransactionId: providerId } },
             update: {
               bookingDate: new Date(bookingDate),
               valueDate: transaction.value_date ? new Date(transaction.value_date) : null,
-              label,
-              amount,
-              currency,
+              label, amount, currency,
             },
             create: {
-              userId: account.userId,
-              accountId: account.id,
-              providerTransactionId: providerId,
+              userId: account.userId, accountId: account.id, providerTransactionId: providerId,
               bookingDate: new Date(bookingDate),
               valueDate: transaction.value_date ? new Date(transaction.value_date) : null,
-              label,
-              amount,
-              currency,
+              label, amount, currency,
             },
           });
           imported += 1;
@@ -73,12 +66,10 @@ export async function POST(request: NextRequest) {
         const currentBalance = balances.balances?.find((balance) =>
           ["CLBD", "ITBD", "ITAV"].includes(balance.balance_type),
         ) ?? balances.balances?.[0];
-
         if (currentBalance) {
           await prisma.balanceSnapshot.create({
             data: {
-              userId: account.userId,
-              accountId: account.id,
+              userId: account.userId, accountId: account.id,
               amount: currentBalance.balance_amount.amount,
               currency: currentBalance.balance_amount.currency,
               observedAt: currentBalance.reference_date ? new Date(currentBalance.reference_date) : new Date(),
@@ -98,7 +89,6 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to synchronize bank accounts.";
-    const status = message.includes("local development server") ? 403 : 502;
-    return NextResponse.json({ error: message }, { status });
+    return NextResponse.json({ error: message }, { status: 502 });
   }
 }
