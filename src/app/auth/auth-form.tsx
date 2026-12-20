@@ -21,12 +21,6 @@ export default function AuthForm({ mode }: AuthFormProps) {
     setError("");
 
     const normalizedEmail = email.trim().toLowerCase();
-    const ownerEmail = process.env.NEXT_PUBLIC_OWNER_EMAIL?.trim().toLowerCase();
-    if (isSignUp && (!ownerEmail || normalizedEmail !== ownerEmail)) {
-      setError("Cette instance est privée : seule l’adresse propriétaire est autorisée.");
-      return;
-    }
-
     setLoading(true);
     try {
       const result = isSignUp
