@@ -9,6 +9,7 @@ import {
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
 } from "recharts";
+import { authClient } from "@/lib/auth/client";
 
 type Tab = "overview" | "investments" | "budget";
 type Institution = { name: string; country: string; bic?: string; logo?: string };
