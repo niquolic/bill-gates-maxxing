@@ -1,5 +1,5 @@
-import AuthForm from "@/app/auth/auth-form";
+import { redirect } from "next/navigation";
 
 export default function SignUpPage() {
-  return <AuthForm mode="sign-up" />;
+  redirect("/auth/sign-in");
 }
