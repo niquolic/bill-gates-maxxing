@@ -12,6 +12,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [signupToken, setSignupToken] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const isSignUp = mode === "sign-up";
@@ -23,13 +24,27 @@ export default function AuthForm({ mode }: AuthFormProps) {
     const normalizedEmail = email.trim().toLowerCase();
     setLoading(true);
     try {
-      const result = isSignUp
-        ? await authClient.signUp.email({ email: normalizedEmail, password, name: name.trim() || "Nicolas" })
-        : await authClient.signIn.email({ email: normalizedEmail, password });
-
-      if (result.error) {
-        setError(result.error.message || "Authentification impossible.");
-        return;
+      if (isSignUp) {
+        const response = await fetch("/api/auth/sign-up/email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: normalizedEmail,
+            password,
+            name: name.trim() || "Nicolas",
+            signupToken,
+          }),
+        });
+        const payload = await response.json();
+        if (!response.ok) {
+          throw new Error(payload.message || payload.error?.message || "Création du compte impossible.");
+        }
+      } else {
+        const result = await authClient.signIn.email({ email: normalizedEmail, password });
+        if (result.error) {
+          setError(result.error.message || "Authentification impossible.");
+          return;
+        }
       }
 
       router.replace("/");
@@ -53,6 +68,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
         <form className="mt-7 space-y-4" onSubmit={handleSubmit}>
           {isSignUp && <label className="block text-sm text-slate-300">Nom<input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" className="mt-2 w-full rounded-xl border border-white/10 bg-[#080b10] px-4 py-3 text-white outline-none focus:border-emerald-400" placeholder="Nicolas" /></label>}
           <label className="block text-sm text-slate-300">Adresse e-mail<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" className="mt-2 w-full rounded-xl border border-white/10 bg-[#080b10] px-4 py-3 text-white outline-none focus:border-emerald-400" placeholder="nom@exemple.fr" /></label>
+          {isSignUp && <label className="block text-sm text-slate-300">Code d’activation privé<input required value={signupToken} onChange={(event) => setSignupToken(event.target.value)} autoComplete="off" className="mt-2 w-full rounded-xl border border-white/10 bg-[#080b10] px-4 py-3 text-white outline-none focus:border-emerald-400" placeholder="Code défini dans Vercel" /></label>}
           <label className="block text-sm text-slate-300">Mot de passe<input required minLength={8} type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={isSignUp ? "new-password" : "current-password"} className="mt-2 w-full rounded-xl border border-white/10 bg-[#080b10] px-4 py-3 text-white outline-none focus:border-emerald-400" placeholder="8 caractères minimum" /></label>
           {error && <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/10 px-3 py-2 text-sm text-red-300">{error}</p>}
           <button disabled={loading} className="w-full rounded-xl bg-emerald-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60">{loading ? "Patiente…" : isSignUp ? "Créer mon compte" : "Se connecter"}</button>
