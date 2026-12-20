@@ -58,12 +58,12 @@ export async function GET(request: NextRequest) {
         status: "ACTIVE",
         encryptedAccessToken: encryptSecret(session.session_id),
         consentExpiresAt: session.access?.valid_until ? new Date(session.access.valid_until) : null,
-        lastSyncedAt: new Date(),
+        lastSyncedAt: null,
       },
     });
 
     for (const bankAccount of session.accounts ?? []) {
-      const account = await prisma.financialAccount.create({
+      await prisma.financialAccount.create({
         data: {
           userId: user.id,
           connectionId: connection.id,
@@ -74,7 +74,6 @@ export async function GET(request: NextRequest) {
           currency: bankAccount.currency || "EUR",
         },
       });
-
     }
 
     return NextResponse.redirect(new URL("/?bank=connected", request.url));
