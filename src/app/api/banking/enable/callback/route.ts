@@ -2,15 +2,16 @@ import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { enableBanking } from "@/lib/banking/enable-banking";
 import { encryptSecret } from "@/lib/encryption";
+import { getOwnerSession } from "@/lib/auth/owner";
 import { prisma } from "@/lib/prisma";
-import { assertLocalSingleUserMode } from "@/lib/single-user";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
-    assertLocalSingleUserMode(request);
+    const owner = await getOwnerSession();
+    if (!owner) return NextResponse.redirect(new URL("/auth/sign-in", request.url));
 
     const code = request.nextUrl.searchParams.get("code");
     const state = request.nextUrl.searchParams.get("state");
@@ -24,7 +25,6 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "This bank authorization has expired or was already used. Please try again." }, { status: 400 });
     }
 
-    // Consume state before exchanging the code: callback replays are rejected.
     const consumed = await prisma.pendingBankAuthorization.deleteMany({
       where: { id: pending.id, stateHash, expiresAt: { gt: new Date() } },
     });
@@ -34,9 +34,9 @@ export async function GET(request: NextRequest) {
 
     const session = await enableBanking.completeAuthorization(code);
     const user = await prisma.user.upsert({
-      where: { email: "owner@local.northstar" },
-      update: {},
-      create: { email: "owner@local.northstar", name: "Owner" },
+      where: { email: owner.email },
+      update: { name: owner.name || undefined },
+      create: { email: owner.email, name: owner.name || "Owner" },
     });
 
     const connection = await prisma.bankConnection.create({
@@ -69,7 +69,6 @@ export async function GET(request: NextRequest) {
       const currentBalance = balances.balances?.find((balance) =>
         ["CLBD", "ITBD", "ITAV"].includes(balance.balance_type),
       ) ?? balances.balances?.[0];
-
       if (currentBalance) {
         await prisma.balanceSnapshot.create({
           data: {
@@ -86,7 +85,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/?bank=connected", request.url));
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to complete bank authorization.";
-    const status = message.includes("local development server") ? 403 : 502;
-    return NextResponse.json({ error: message }, { status });
+    return NextResponse.json({ error: message }, { status: 502 });
   }
 }
