@@ -12,7 +12,9 @@ export const PUT = handlers.PUT;
 export const DELETE = handlers.DELETE;
 export const PATCH = handlers.PATCH;
 
-export async function POST(request: NextRequest) {
+type AuthRouteContext = { params: Promise<{ path: string[] }> };
+
+export async function POST(request: NextRequest, context: AuthRouteContext) {
   if (new URL(request.url).pathname.endsWith("/sign-up/email")) {
     const ownerEmail = process.env.OWNER_EMAIL?.trim().toLowerCase();
     const expectedToken = process.env.OWNER_SIGNUP_TOKEN;
@@ -47,5 +49,5 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  return handlers.POST(request);
+  return handlers.POST(request, context);
 }
