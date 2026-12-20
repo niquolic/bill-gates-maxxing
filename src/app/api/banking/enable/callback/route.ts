@@ -13,6 +13,16 @@ export async function GET(request: NextRequest) {
     const owner = await getOwnerSession();
     if (!owner) return NextResponse.redirect(new URL("/auth/sign-in", request.url));
 
+    const providerError = request.nextUrl.searchParams.get("error");
+    const providerErrorDescription = request.nextUrl.searchParams.get("error_description");
+    if (providerError) {
+      return NextResponse.json({
+        error: "Bank authorization was not completed.",
+        providerError,
+        providerErrorDescription,
+      }, { status: 400 });
+    }
+
     const code = request.nextUrl.searchParams.get("code");
     const state = request.nextUrl.searchParams.get("state");
     if (!code || !state) {
@@ -65,21 +75,6 @@ export async function GET(request: NextRequest) {
         },
       });
 
-      const balances = await enableBanking.getBalances(bankAccount.uid);
-      const currentBalance = balances.balances?.find((balance) =>
-        ["CLBD", "ITBD", "ITAV"].includes(balance.balance_type),
-      ) ?? balances.balances?.[0];
-      if (currentBalance) {
-        await prisma.balanceSnapshot.create({
-          data: {
-            userId: user.id,
-            accountId: account.id,
-            amount: currentBalance.balance_amount.amount,
-            currency: currentBalance.balance_amount.currency,
-            observedAt: currentBalance.reference_date ? new Date(currentBalance.reference_date) : new Date(),
-          },
-        });
-      }
     }
 
     return NextResponse.redirect(new URL("/?bank=connected", request.url));
