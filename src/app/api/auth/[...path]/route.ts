@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 import { auth } from "@/lib/auth/server";
 
 export const runtime = "nodejs";
@@ -14,21 +15,36 @@ export const PATCH = handlers.PATCH;
 export async function POST(request: NextRequest) {
   if (new URL(request.url).pathname.endsWith("/sign-up/email")) {
     const ownerEmail = process.env.OWNER_EMAIL?.trim().toLowerCase();
-    if (!ownerEmail) {
-      return NextResponse.json({ error: "Owner account is not configured." }, { status: 503 });
+    const expectedToken = process.env.OWNER_SIGNUP_TOKEN;
+    if (!ownerEmail || !expectedToken) {
+      return NextResponse.json({ error: "Owner sign-up is not configured." }, { status: 503 });
     }
 
-    let requestedEmail = "";
+    let body: { email?: string; signupToken?: string; password?: string; name?: string };
     try {
-      const body = await request.clone().json() as { email?: string };
-      requestedEmail = body.email?.trim().toLowerCase() ?? "";
+      body = await request.clone().json();
     } catch {
       return NextResponse.json({ error: "Invalid sign-up request." }, { status: 400 });
     }
 
-    if (requestedEmail !== ownerEmail) {
-      return NextResponse.json({ error: "This is a private instance. Sign-up is restricted to its owner." }, { status: 403 });
+    const requestedEmail = body.email?.trim().toLowerCase() ?? "";
+    const providedToken = body.signupToken ?? "";
+    const expected = Buffer.from(expectedToken);
+    const provided = Buffer.from(providedToken);
+    const validToken = expected.length === provided.length && timingSafeEqual(expected, provided);
+
+    if (requestedEmail !== ownerEmail || !validToken) {
+      return NextResponse.json({ error: "This private sign-up link is invalid." }, { status: 403 });
     }
+
+    const headers = new Headers(request.headers);
+    headers.delete("content-length");
+    headers.set("content-type", "application/json");
+    request = new NextRequest(request.url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ email: body.email, password: body.password, name: body.name }),
+    });
   }
 
   return handlers.POST(request);
