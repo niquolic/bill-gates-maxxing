@@ -77,6 +77,8 @@ export default function HomePage() {
           const syncPayload = await syncResponse.json();
           if (!syncResponse.ok) {
             showToast(syncPayload.error || "Le compte est connecté, mais la première synchronisation a échoué.");
+          } else if (syncPayload.failures?.length) {
+            showToast(`Compte connecté, synchronisation partielle : ${syncPayload.failures[0]}`);
           } else {
             showToast(`Compte connecté : ${syncPayload.importedTransactions} opérations importées.`);
           }
@@ -133,7 +135,11 @@ export default function HomePage() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "La synchronisation a échoué.");
       await loadData();
-      showToast(`Synchronisation terminée : ${payload.importedTransactions} opérations importées.`);
+      if (payload.failures?.length) {
+        showToast(`Synchronisation partielle : ${payload.failures[0]}`);
+      } else {
+        showToast(`Synchronisation terminée : ${payload.importedTransactions} opérations importées.`);
+      }
     } catch (error) {
       showToast(error instanceof Error ? error.message : "Erreur de synchronisation.");
     } finally {
